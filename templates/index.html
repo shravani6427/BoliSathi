@@ -1,0 +1,334 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BoliSathi - Farming Assistant</title>
+
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header class="header">
+    <div class="logo">🌱 BoliSathi</div>
+    <span>Your Farming Friend</span>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h1 id="welcome">Namaskar, Farmer! 👋</h1>
+        <p>Your smart farming assistant is here to help.</p>
+    </section>
+
+    <section class="language-section">
+        <label for="language">Choose your language</label>
+
+        <select id="language" onchange="changeLanguage()">
+            <option value="en">English</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="hi">हिंदी (Hindi)</option>
+        </select>
+    </section>
+
+    <section class="voice-card">
+        <h2>How can I help you today?</h2>
+        <p>Tap the microphone and speak your question.</p>
+
+        <button class="mic-button" onclick="startVoice()">
+            🎤
+        </button>
+
+        <p id="voice-status">Ready to listen...</p>
+    </section>
+
+    <section class="question-section">
+        <h3>Or type your question</h3>
+
+        <input type="text" id="question"
+        placeholder="Ask about your crops...">
+
+        <button class="ask-button" onclick="askQuestion()">
+            Ask BoliSathi
+        </button>
+
+        <div id="answer"></div>
+        <button onclick="window.speechSynthesis.cancel()">
+    🔇 Stop Speaking
+</button>
+    </section>
+
+    <section class="features">
+        <h3>What can I help with?</h3>
+
+        <div class="feature-card">
+            🌾 Crop Guidance
+            <p>Get basic information about crop care.</p>
+        </div>
+
+        <div class="feature-card">
+            🌦️ Weather Updates
+            <p>Access farming-related weather information.</p>
+        </div>
+
+        <div class="feature-card">
+            🌱 Farming Tips
+            <p>Learn useful agricultural practices.</p>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    © 2026 BoliSathi | Smart Farming for India
+</footer>
+
+<script>
+
+let recognition;
+
+function startVoice() {
+
+    const status = document.getElementById("voice-status");
+    const language = document.getElementById("language").value;
+
+    const SpeechRecognition =
+        window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        status.innerText =
+            "Please use Google Chrome for voice recognition.";
+        return;
+    }
+
+    recognition = new SpeechRecognition();
+
+    recognition.lang = {
+        en: "en-IN",
+        mr: "mr-IN",
+        hi: "hi-IN"
+    }[language];
+
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    status.innerText = "Listening... Speak now!";
+
+    recognition.onresult = function(event) {
+
+        let spokenText =
+            event.results[0][0].transcript;
+
+        document.getElementById("question").value =
+            spokenText;
+
+        status.innerText = "Voice captured successfully!";
+
+    };
+
+    recognition.onerror = function(event) {
+        status.innerText =
+            "Voice error: " + event.error;
+    };
+
+    recognition.onend = function() {
+        if (status.innerText === "Listening... Speak now!") {
+            status.innerText = "Listening stopped.";
+        }
+    };
+
+    recognition.start();
+}
+
+
+async function askQuestion() {
+
+    const question = document.getElementById("question").value.trim();
+    const language = document.getElementById("language").value;
+    const answerBox = document.getElementById("answer");
+
+    if (!question) {
+        answerBox.innerText = "Please enter your question.";
+        return;
+    }
+
+    answerBox.innerText = "BoliSathi is thinking...";
+
+    let data;
+
+    // Step 1: Connect to Flask
+    try {
+
+        const response = await fetch("/ask", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                question: question,
+                language: language
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Server returned error: " + response.status);
+        }
+
+        data = await response.json();
+
+    } catch (error) {
+
+        answerBox.innerText = "Server connection failed. Check Flask.";
+        console.error("Flask error:", error);
+        return;
+    }
+
+    // Step 2: Display answer
+    answerBox.innerText = "🌱 BoliSathi: " + data.answer;
+
+    // Step 3: Speak answer separately
+    try {
+
+        if ("speechSynthesis" in window) {
+
+            window.speechSynthesis.cancel();
+
+            const speech = new SpeechSynthesisUtterance(data.answer);
+
+            const speechLanguages = {
+                en: "en-IN",
+                mr: "mr-IN",
+                hi: "hi-IN"
+            };
+
+            speech.lang = speechLanguages[language];
+            speech.rate = 0.9;
+
+            window.speechSynthesis.speak(speech);
+        }
+
+    } catch (error) {
+
+        console.error("Voice error:", error);
+    }
+}
+
+
+
+function changeLanguage() {
+
+    const language = document.getElementById("language").value;
+
+    const translations = {
+
+        en: {
+            welcome: "Namaskar, Farmer! 👋",
+            subtitle: "Your smart farming assistant is here to help.",
+            choose: "Choose your language",
+            heading: "How can I help you today?",
+            voice: "Tap the microphone and speak your question.",
+            ready: "Ready to listen...",
+            listening: "Listening... Speak now!",
+            voiceCaptured: "Voice captured successfully!",
+            type: "Or type your question",
+            placeholder: "Ask about your crops...",
+            ask: "Ask BoliSathi",
+            features: "What can I help with?",
+            crop: "🌾 Crop Guidance",
+            cropText: "Get basic information about crop care.",
+            weather: "🌦️ Weather Updates",
+            weatherText: "Access farming-related weather information.",
+            tips: "🌱 Farming Tips",
+            tipsText: "Learn useful agricultural practices.",
+            thinking: "BoliSathi is thinking...",
+            empty: "Please enter your question.",
+            footer: "© 2026 BoliSathi | Smart Farming for India"
+        },
+
+        mr: {
+            welcome: "नमस्कार शेतकरी! 👋",
+            subtitle: "तुमचा स्मार्ट शेती सहाय्यक तुम्हाला मदत करण्यासाठी येथे आहे.",
+            choose: "तुमची भाषा निवडा",
+            heading: "आज मी तुम्हाला कशी मदत करू?",
+            voice: "मायक्रोफोनवर क्लिक करा आणि तुमचा प्रश्न विचारा.",
+            ready: "ऐकण्यासाठी तयार...",
+            listening: "ऐकत आहे... आता बोला!",
+            voiceCaptured: "तुमचा आवाज यशस्वीरित्या रेकॉर्ड झाला!",
+            type: "किंवा तुमचा प्रश्न लिहा",
+            placeholder: "तुमच्या पिकांबद्दल विचारा...",
+            ask: "बोलीसाथीला विचारा",
+            features: "मी तुम्हाला कशी मदत करू शकते?",
+            crop: "🌾 पीक मार्गदर्शन",
+            cropText: "पिकांच्या काळजीबद्दल मूलभूत माहिती मिळवा.",
+            weather: "🌦️ हवामान माहिती",
+            weatherText: "शेतीसंबंधित हवामानाची माहिती मिळवा.",
+            tips: "🌱 शेतीविषयक टिप्स",
+            tipsText: "उपयुक्त शेती पद्धती जाणून घ्या.",
+            thinking: "बोलीसाथी विचार करत आहे...",
+            empty: "कृपया तुमचा प्रश्न लिहा.",
+            footer: "© 2026 बोलीसाथी | भारतासाठी स्मार्ट शेती"
+        },
+
+        hi: {
+            welcome: "नमस्कार किसान! 👋",
+            subtitle: "आपका स्मार्ट खेती सहायक आपकी मदद के लिए यहाँ है।",
+            choose: "अपनी भाषा चुनें",
+            heading: "आज मैं आपकी क्या मदद कर सकता हूँ?",
+            voice: "माइक्रोफोन दबाएं और अपना सवाल बोलें।",
+            ready: "सुनने के लिए तैयार...",
+            listening: "सुन रहा हूँ... अब बोलें!",
+            voiceCaptured: "आपकी आवाज सफलतापूर्वक रिकॉर्ड हुई!",
+            type: "या अपना सवाल लिखें",
+            placeholder: "अपनी फसल के बारे में पूछें...",
+            ask: "बोलीसाथी से पूछें",
+            features: "मैं आपकी क्या मदद कर सकता हूँ?",
+            crop: "🌾 फसल मार्गदर्शन",
+            cropText: "फसल की देखभाल के बारे में जानकारी प्राप्त करें।",
+            weather: "🌦️ मौसम की जानकारी",
+            weatherText: "खेती से जुड़ी मौसम की जानकारी प्राप्त करें।",
+            tips: "🌱 खेती के सुझाव",
+            tipsText: "उपयोगी खेती के तरीके जानें।",
+            thinking: "बोलीसाथी सोच रहा है...",
+            empty: "कृपया अपना सवाल लिखें।",
+            footer: "© 2026 बोलीसाथी | भारत के लिए स्मार्ट खेती"
+        }
+    };
+
+    const t = translations[language];
+
+    document.getElementById("welcome").innerText = t.welcome;
+
+    document.querySelector(".welcome p").innerText = t.subtitle;
+    document.querySelector(".language-section label").innerText = t.choose;
+    document.querySelector(".voice-card h2").innerText = t.heading;
+    document.querySelector(".voice-card p").innerText = t.voice;
+    document.getElementById("voice-status").innerText = t.ready;
+    document.querySelector(".question-section h3").innerText = t.type;
+    document.getElementById("question").placeholder = t.placeholder;
+    document.querySelector(".ask-button").innerText = t.ask;
+    document.querySelector(".features h3").innerText = t.features;
+
+    const cards = document.querySelectorAll(".feature-card");
+
+    cards[0].childNodes[0].textContent = t.crop;
+    cards[0].querySelector("p").innerText = t.cropText;
+
+    cards[1].childNodes[0].textContent = t.weather;
+    cards[1].querySelector("p").innerText = t.weatherText;
+
+    cards[2].childNodes[0].textContent = t.tips;
+    cards[2].querySelector("p").innerText = t.tipsText;
+
+    document.querySelector("footer").innerText = t.footer;
+}
+
+
+</script>
+
+</body>
+</html>
